@@ -1,33 +1,14 @@
 {
-  "name": "public-board",
-  "version": "1.0.0",
+  "name": "private-board",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "test": "node --experimental-test-module-mocks --test lib/*.test.ts",
-    "setup:board": "node scripts/setup-board.ts",
-    "typecheck": "next typegen && tsc --noEmit"
-  },
+  "scripts": { "build": "node build.mjs", "dev": "wrangler dev", "deploy": "wrangler deploy" },
   "dependencies": {
-    "@vercel/board": "0.52.0",
-    "jose": "^6.2.18",
-    "next": "16.4.6",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "@vercel/board": "0.54.0",
+    "board-source": "https://codeload.github.com/vercel/board/tar.gz/a65cb8be4c29d86f61f69b6f427d6429b96324cf",
+    "experimental-a2": "0.24.0",
+    "jose": "6.2.18",
+    "zod": "4.6.6"
   },
-  "engines": {
-    "node": ">=24"
-  },
-  "overrides": {
-    "zod": "^4.6.6"
-  },
-  "devDependencies": {
-    "@types/node": "^24.19.2",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "typescript": "^5.9.3"
-  }
+  "devDependencies": { "esbuild": "0.28.1", "wrangler": "4.166.0" }
 }
