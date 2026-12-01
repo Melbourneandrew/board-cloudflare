@@ -1,5 +1,5 @@
 {
-  "name": "private-board",
+  "name": "board-cloudflare",
   "main": "dist/worker.mjs",
   "no_bundle": true,
   "compatibility_date": "2026-11-22",
@@ -32,7 +32,7 @@
   "r2_buckets": [
     {
       "binding": "FILES",
-      "bucket_name": "private-board-attachments"
+      "bucket_name": "board-cloudflare-attachments"
     }
   ],
   "build": {
