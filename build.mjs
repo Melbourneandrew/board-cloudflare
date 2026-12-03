@@ -18,6 +18,18 @@ const a2Sqlite = {
     })
   },
 }
+
+// A Static Assets binding would place a router in front of the Worker and hide ctx.access.
+const inspectorAssets = {
+  name: 'inspector-assets',
+  setup(build) {
+    build.onLoad({ filter: /\/dist\/inspect\/(app|engine)\.js$/ }, async ({ path }) => ({
+      contents: await readFile(path, 'utf8'),
+      loader: 'text',
+    }))
+  },
+}
+
 await build({
   entryPoints: ['worker.ts'],
   outfile: 'dist/worker.mjs',
@@ -25,5 +37,5 @@ await build({
   format: 'esm',
   platform: 'node',
   external: ['cloudflare:*', '@vercel/connect', 'chat'],
-  plugins: [a2Sqlite],
+  plugins: [a2Sqlite, inspectorAssets],
 })

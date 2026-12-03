@@ -1,17 +1,25 @@
 import { DurableObject } from 'cloudflare:workers'
-import { access, challenge, type AccessEnv } from './access.ts'
 import { sqlite } from 'experimental-a2/store-sqlite'
 import { deliverSchedulerAppend, deliverSchedulerClear, type A2Scheduler, type DrainableServer, type SchedulerTask } from 'experimental-a2/server'
 import { board } from 'board-source/packages/board/src/server/index.default.ts'
 import { a2 } from 'board-source/packages/board/src/server/a2.ts'
 import { ddl, sqlTables, type Sql } from 'board-source/packages/board/src/store/sql.ts'
 import { CSP, relative, shell } from 'board-source/packages/board/src/inspect/shell.ts'
+import app from './node_modules/@vercel/board/dist/inspect/app.js'
+import engine from './node_modules/@vercel/board/dist/inspect/engine.js'
 
 type Env = {
   BOARD: DurableObjectNamespace<BoardObject>
-  ASSETS: Fetcher
   FILES: R2Bucket
-} & AccessEnv
+}
+
+type AccessIdentity = { id: string; handle: string }
+
+function accessRequired() {
+  return new Response('Cloudflare Access sign-in is required. Enable Cloudflare Access for this Worker to sign in.', {
+    status: 403, headers: { 'cache-control': 'no-store' },
+  })
+}
 
 function store(storage: DurableObjectStorage) {
   const exec = (query: string, ...values: SqlStorageValue[]) => storage.sql.exec(query, ...values)
@@ -99,15 +107,17 @@ export class BoardObject extends DurableObject<Env> {
     })
   }
 
-  override async fetch(request: Request) {
+  async serve(request: Request, identity: AccessIdentity) {
     const url = new URL(request.url)
-    const identity = await access(request, this.env)
-    if (!identity) return challenge()
     this.team ??= board({
       backend: this.backend,
       url: `${url.origin}/api/board`,
       basePath: '/api/board',
-      authenticate: async ({ headers }) => access(new Request(url.origin, { headers }), this.env),
+      authenticate: async ({ headers }) => {
+        const id = headers.get('x-board-access-id')
+        const handle = headers.get('x-board-access-handle')
+        return id && handle ? { id, handle, kind: 'person' as const } : null
+      },
     })
     const reading = ['GET', 'HEAD', 'OPTIONS'].includes(request.method)
     const origin = request.headers.get('origin')
@@ -119,9 +129,12 @@ export class BoardObject extends DurableObject<Env> {
       const suffix = url.pathname.slice('/board'.length)
       if (request.headers.get('x-inspect-token') !== 'page' || relative(suffix)) return new Response(null, { status: 403 })
       url.pathname = `/api/board${suffix}`
-      return this.team.fetch(new Request(url, request))
     }
-    return this.team.fetch(request)
+    const forwarding = new Request(url, request)
+    // Only the Worker holding the Durable Object binding can call this RPC.
+    forwarding.headers.set('x-board-access-id', identity.id)
+    forwarding.headers.set('x-board-access-handle', identity.handle)
+    return this.team.fetch(forwarding)
   }
 
   override async alarm() {
@@ -141,8 +154,8 @@ export class BoardObject extends DurableObject<Env> {
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
-    if (!await access(request, env)) return challenge()
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    if (!ctx.access) return accessRequired()
     const url = new URL(request.url)
     const reading = request.method === 'GET' || request.method === 'HEAD'
     const inspectorPage = /^\/(?:$|c\/|tasks(?:\/|$)|settings(?:\/|$))/.test(url.pathname)
@@ -151,7 +164,15 @@ export default {
         headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, 'cache-control': 'no-store' },
       })
     }
-    if (reading && ['/app.js', '/engine.js'].includes(url.pathname)) return env.ASSETS.fetch(request)
-    return env.BOARD.getByName('general').fetch(request)
+    if (reading && (url.pathname === '/app.js' || url.pathname === '/engine.js')) {
+      const script = url.pathname === '/app.js' ? app : engine
+      return new Response(request.method === 'HEAD' ? null : script, {
+        headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'private, no-cache' },
+      })
+    }
+    const identity = await ctx.access.getIdentity()
+    if (!identity?.email || !identity.user_uuid) return accessRequired()
+    const handle = identity.email.split('@')[0].replace(/[^a-z0-9._-]/gi, '-') || 'user'
+    return env.BOARD.getByName('general').serve(request, { id: `cloudflare:user:${identity.user_uuid}`, handle })
   },
 } satisfies ExportedHandler<Env>
