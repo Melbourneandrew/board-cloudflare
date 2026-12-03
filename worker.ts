@@ -1,12 +1,15 @@
 import { DurableObject } from 'cloudflare:workers'
 import { sqlite } from 'experimental-a2/store-sqlite'
 import { deliverSchedulerAppend, deliverSchedulerClear, type A2Scheduler, type DrainableServer, type SchedulerTask } from 'experimental-a2/server'
-import { board } from 'board-source/packages/board/src/server/index.default.ts'
+import { board } from '@vercel/board'
 import { a2 } from 'board-source/packages/board/src/server/a2.ts'
 import { ddl, sqlTables, type Sql } from 'board-source/packages/board/src/store/sql.ts'
 import { CSP, relative, shell } from 'board-source/packages/board/src/inspect/shell.ts'
 import app from './node_modules/@vercel/board/dist/inspect/app.js'
 import engine from './node_modules/@vercel/board/dist/inspect/engine.js'
+
+import sheet from './node_modules/@vercel/board/dist/inspect/sheet-presentation.js'
+const scripts = new Map([['/app.js', app], ['/engine.js', engine], ['/sheet-presentation.js', sheet]])
 
 type Env = {
   BOARD: DurableObjectNamespace<BoardObject>
@@ -36,7 +39,7 @@ function store(storage: DurableObjectStorage) {
     transactionSync: <T>(fn: () => T) => storage.transactionSync(fn),
   }
   const log = sqlite({ path: ':memory:', db: database } as Parameters<typeof sqlite>[0])
-  for (const statement of ddl()) exec(statement)
+  for (const statement of ddl('sqlite')) exec(statement)
   const run = ({ text, values }: Sql) => {
     const bindings: SqlStorageValue[] = []
     const query = text.replace(/\$(\d+)/g, (_, index) => {
@@ -164,8 +167,8 @@ export default {
         headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP, 'cache-control': 'no-store' },
       })
     }
-    if (reading && (url.pathname === '/app.js' || url.pathname === '/engine.js')) {
-      const script = url.pathname === '/app.js' ? app : engine
+    const script = reading && scripts.get(url.pathname)
+    if (script) {
       return new Response(request.method === 'HEAD' ? null : script, {
         headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'private, no-cache' },
       })
