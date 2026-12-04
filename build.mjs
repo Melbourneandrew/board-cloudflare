@@ -23,7 +23,7 @@ const a2Sqlite = {
 const inspectorAssets = {
   name: 'inspector-assets',
   setup(build) {
-    build.onLoad({ filter: /\/dist\/inspect\/(app|engine)\.js$/ }, async ({ path }) => ({
+    build.onLoad({ filter: /\/dist\/inspect\/(app|engine|sheet-presentation)\.js$/ }, async ({ path }) => ({
       contents: await readFile(path, 'utf8'),
       loader: 'text',
     }))
@@ -35,7 +35,8 @@ await build({
   outfile: 'dist/worker.mjs',
   bundle: true,
   format: 'esm',
-  platform: 'node',
-  external: ['cloudflare:*', '@vercel/connect', 'chat'],
+  platform: 'neutral',
+  mainFields: ['module', 'main'],
+  external: ['node:*', 'cloudflare:*', '@vercel/connect', 'chat'],
   plugins: [a2Sqlite, inspectorAssets],
 })

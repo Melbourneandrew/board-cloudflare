@@ -2,13 +2,30 @@
   "name": "board-cloudflare",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "dev": "wrangler dev", "deploy": "wrangler deploy" },
-  "dependencies": {
-    "@vercel/board": "0.54.0",
-    "board-source": "https://codeload.github.com/vercel/board/tar.gz/a65cb8be4c29d86f61f69b6f427d6429b96324cf",
-    "experimental-a2": "0.24.0",
-    "jose": "6.2.18",
-    "zod": "4.6.6"
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "npm run build && node --test test/*.test.mjs"
   },
-  "devDependencies": { "esbuild": "0.28.1", "wrangler": "4.166.0" }
+  "dependencies": {
+    "@vercel/board": "0.57.1",
+    "board-source": "https://codeload.github.com/vercel/board/tar.gz/98fa2773c16d29cf50d04411be329fb57b1b7ea8",
+    "experimental-a2": "0.26.0",
+    "jose": "6.2.19",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "wrangler": "4.170.0",
+    "miniflare": "5.20261129.0-beta"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "$zod"
+    },
+    "miniflare": {
+      "ws": "8.23.1"
+    }
+  }
 }
